@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>The network of the puppet theatre</title>
+<style>
+:root{--ink:#24303a;--soft:#5d6a74;--line:#cdd5db;--bg:#f5f3ee;--green:#1d6b4f;--red:#a63a2b}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:1180px;margin:0 auto;padding:16px 20px 50px}h1{font-size:25px;margin:0 0 6px}h2{font-size:19px;margin:0 0 6px}p{margin:0 0 10px}
+.made{background:#fff3c9;border:1px solid #e3cd7d;border-radius:8px;padding:8px 14px;margin:0 0 12px}
+.tabs button{font:600 16px system-ui;padding:9px 18px;border:1px solid var(--line);background:#e9e6de;border-radius:8px 8px 0 0;cursor:pointer;border-bottom:0;color:var(--ink)}.tabs button[aria-selected=true]{background:#fff}
+section{background:#fff;border:1px solid var(--line);border-radius:0 8px 8px 8px;padding:16px}section[hidden]{display:none}
+.two{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:18px;margin-top:12px}@media(max-width:850px){.two{grid-template-columns:minmax(0,1fr)}}
+select,input,textarea,button{font:inherit;color:inherit}select,input,textarea{border:1px solid #98a4ad;border-radius:6px;padding:6px 8px;background:#fff}
+button.b{border:1px solid #98a4ad;background:#f1f4f6;border-radius:6px;padding:6px 12px;cursor:pointer;margin:0 4px 6px 0}button.main{background:var(--green);color:#fff;border-color:var(--green)}
+#screen{background:#17222b;color:#e5edf1;font:14px/1.45 ui-monospace,Consolas,monospace;height:330px;overflow:auto;padding:12px;border-radius:8px;white-space:pre-wrap;margin:10px 0 8px}#screen b{color:#9fdcc0;font-weight:600}
+form{display:flex;gap:8px}form input{flex:1;min-width:0;font:15px ui-monospace,Consolas,monospace}
+textarea{width:100%;height:235px;font:13px/1.45 ui-monospace,Consolas,monospace}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:5px 9px;border-bottom:1px solid #e3e7ea;vertical-align:top}tr.g th{background:#eef1f3}
+.ok{color:var(--green)}.no{color:var(--red);font-weight:600}.big{font-size:24px;font-weight:700;margin:8px 0}.small{color:var(--soft);font-size:14.5px}svg{width:100%;height:auto;display:block}
+</style></head><body><main>
+<h1>The network of the puppet theatre</h1>
+<p class="made"><b>This network is made up, and it lives only inside this page.</b> What you type here touches no real network and sends nothing.</p>
+<div class="tabs" role="tablist"><button role="tab" data-t="net" aria-selected="true">Network</button><button role="tab" data-t="list" aria-selected="false">18 connections</button><button role="tab" data-t="three" aria-selected="false">Part 3</button></div>
+<section id="net"><div id="map"></div>
+<div class="two"><div><label><b>You are at:</b> <select id="at"></select></label>
+<div id="screen" role="log" aria-live="polite" tabindex="0"></div>
+<form id="f"><input id="cmd" aria-label="Type a command" placeholder="Type a command and press Enter" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="b">Enter</button></form></div>
+<div><h2>My log</h2><p class="small">Your changes and scores appear here. The page forgets them when you close it, so copy them into your logbook. To go on another day, paste them here and choose Bring back.</p>
+<textarea id="log" aria-label="My log" spellcheck="false"></textarea>
+<button class="b" id="copy">Copy</button><button class="b" id="back">Bring back</button><button class="b" id="undo">Undo the last change</button><button class="b" id="again">Start again</button><p id="say" class="small" role="status"></p></div></div></section>
+<section id="list" hidden><h2>The 18 connections</h2><p>The page tries each connection on the network as it stands now. Twelve must work, and six must not.</p><button class="b main" id="run">Test all 18</button><div id="score"></div></section>
+<section id="three" hidden><h2>My four tests</h2><p>Open <b>Part_3.pdf</b> first. A test says who asks whom, on which port, and what should happen. It passes if that is what happens.</p>
+<table id="tt"></table><p style="margin-top:12px"><button class="b main" id="run3">Run my tests</button><button class="b" id="copy3">Copy my tests and results</button></p><div id="res" role="status"></div></section>
+</main><script>
+"use strict";
+const $=i=>document.getElementById(i),ANY="0.0.0.0/0";
+const ip=s=>s.split(".").reduce((a,b)=>a*256+ +b,0),inn=(a,r)=>{const[n,l]=r.split("/"),m=2**(32-l);return Math.floor(ip(a)/m)===Math.floor(ip(n)/m)};
+const H={workshop:["Workshop computer","10.20.1.50",[445]],sewing:["Sewing room computer","10.20.2.50",[445]],wprinter:["Workshop printer","10.20.1.40",[631]],nguest:["Guest's phone, new house","10.20.9.50",[]],till:["The till","10.20.9.30",[]],
+box:["Box office computer","10.10.1.20",[443,445]],drawings:["Computer with the drawings","10.10.1.30",[445]],oprinter:["Office printer","10.10.1.40",[631]],oguest:["Guest's phone, old house","10.10.9.50",[]],web:["A website","203.0.113.80",[443]]};
+const at=a=>Object.values(H).find(h=>h[1]===a);
+const RN={OLD:"old router",NEW:"new router"},CO="198.51.100.1";
+const LAN={"10.10.1.0/24":"office floor","10.10.9.0/24":"guest Wi-Fi","10.20.1.0/24":"workshop floor","10.20.2.0/24":"sewing room","10.20.9.0/24":"guest Wi-Fi"};
+const base=()=>({OLD:{self:["10.10.1.1","10.10.9.1","10.99.0.1"],routes:[["10.10.1.0/24","LAN"],["10.10.9.0/24","LAN"],["10.99.0.0/30","LINK"],[ANY,"INTERNET"]],
+rules:[[10,"refuse","10.10.9.0/24","10.10.1.0/24","any"],[20,"allow","10.10.0.0/16",ANY,"any"],[30,"allow","10.20.0.0/16",ANY,"any"],[40,"allow","10.99.0.0/30",ANY,"any"]]},
+NEW:{self:["10.20.1.1","10.20.2.1","10.20.9.1","10.99.0.2"],routes:[["10.20.1.0/24","LAN"],["10.20.2.0/24","LAN"],["10.20.9.0/24","LAN"],["10.99.0.0/30","LINK"],[ANY,"OLD"]],
+rules:[[10,"refuse","10.20.9.0/24","10.20.1.0/24","any"],[15,"refuse","10.20.9.0/24","10.20.2.0/24","any"],[20,"allow",ANY,ANY,"any"]]}});
+const len=r=>+r.split("/")[1],other=r=>r==="OLD"?"NEW":"OLD";
+const route=(R,d)=>R.routes.filter(r=>inn(d,r[0])).sort((a,b)=>len(b[0])-len(a[0]))[0];
+const decide=(R,s,d,p)=>[...R.rules].sort((a,b)=>a[0]-b[0]).find(r=>inn(s,r[2])&&inn(d,r[3])&&(r[4]==="any"||r[4]==p));
+const side=(r,a)=>{const l=Object.keys(LAN).find(k=>inn(a,k));return l&&(l.startsWith("10.10")?"OLD":"NEW")===r?LAN[l]:null};
+const owner=(N,a)=>Object.keys(N).find(r=>N[r].self.includes(a));
+const door=a=>owner(net,a)||(inn(a,"10.20.0.0/16")?"NEW":"OLD");
+// one message on its way. own: the router that sends it itself
+function walk(N,s,d,p,start,check,own){let r=start,from=own?"itself":side(start,s)||"internet line",hops=[],ttl=30;
+ while(ttl-->0){const R=N[r],h={r,from};hops.push(h);
+  if(R.self.includes(d)){h.to="itself";return{ok:true,hops}}
+  if(check&&!(own&&hops.length===1)){const v=decide(R,s,d,p);if(!v||v[1]==="refuse"){h.to="refused";return{ok:false,hops}}}
+  const t=route(R,d);if(!t){h.to="no way known";return{ok:false,hops}}
+  if(t[1]==="LAN"){h.to=side(r,d);return{ok:!!at(d),hops}}
+  if(t[1]==="INTERNET"){h.to="internet line";return{ok:!!at(d)&&!inn(d,"10.0.0.0/8"),hops,net:true}}
+  h.to="cable";from="cable";r=other(r)}
+ return{ok:false,hops}}
+const same=(a,b)=>Object.keys(LAN).some(k=>inn(a,k)&&inn(b,k));
+function conn(N,s,d,p,own){if(!own&&same(s,d))return{ok:!!at(d)||!!owner(N,d),near:true,out:{hops:[]},back:{hops:[]}};
+ const out=walk(N,s,d,p,own||door(s),true,own);if(!out.ok)return{ok:false,out,back:{hops:[]}};
+ const o=owner(N,d),back=walk(N,d,s,p,o||door(d),false,o);return{ok:back.ok,out,back}}
+const opens=(N,a,b,p)=>conn(N,H[a][1],H[b][1],p).ok&&H[b][2].includes(+p);
+// what must stay shut is reached as soon as the message arrives, also at a port where nothing waits
+const reached=(N,a,b,p)=>conn(N,H[a][1],H[b][1],p).ok;
+const YES=[["workshop","box",443],["workshop","drawings",445],["workshop","oprinter",631],["workshop","wprinter",631],["workshop","web",443],["sewing","drawings",445],["sewing","wprinter",631],["box","drawings",445],["box","wprinter",631],["box","web",443],["nguest","web",443],["oguest","web",443]];
+const NO=[["nguest","box",443],["nguest","oprinter",631],["nguest","wprinter",631],["oguest","box",443],["oguest","sewing",445],["oguest","wprinter",631]];
+const tally=N=>[YES.filter(c=>opens(N,...c)).length,NO.filter(c=>!reached(N,...c)).length];
+
+let net=base(),done=[],log=[],last=null,past=[],pi=0;
+// ---- commands that change a router. They give back a line of text, or throw one
+const oct=a=>/^\d{1,3}(\.\d{1,3}){3}$/.test(a)&&a.split(".").every(x=>+x<256);
+function range(t){if(t==="any")return ANY;let[a,l]=t.split("/");if(l===undefined)l="32";if(!oct(a)||!/^\d{1,2}$/.test(l)||+l>32)throw`"${t}" is not a range of addresses. The form is 10.70.0.0/16, or one address, or any.`;
+ const m=2**(32-l),n=Math.floor(ip(a)/m)*m,b=[24,16,8,0].map(k=>Math.floor(n/2**k)%256).join(".");if(b!==a)throw`With /${l}, this range begins at ${b}. Type ${b}/${l}.`;return a+"/"+l}
+const RF="The form is: route add 10.70.0.0/16 via 10.98.0.2   or: route remove 10.70.0.0/16",UF="The form is: rule add 35 refuse from 10.70.0.0/16 to 10.80.1.0/24 port any   or: rule remove 35";
+function change(N,r,c){const w=c.split(" "),R=N[r];
+ if(w[0]==="route"){if(w[1]==="add"&&w.length===5&&w[3]==="via"){const g=range(w[2]);if(!oct(w[4]))throw RF;if(R.routes.some(x=>x[0]===g))throw`There is already a route for ${g}. Remove it first.`;
+   if(R.self.includes(w[4]))throw`${w[4]} is this router itself. After "via" comes the next router.`;
+   const t=w[4]===(r==="OLD"?"10.99.0.2":"10.99.0.1")?other(r):r==="OLD"&&w[4]===CO?"INTERNET":null;if(!t)throw`This router has no router beside it with the address ${w[4]}.`;R.routes.push([g,t]);return"Done. The route is in the list."}
+  if(w[1]==="remove"&&w.length===3){const g=range(w[2]),x=R.routes.find(y=>y[0]===g);if(!x)throw`There is no route for ${g} on this router.`;if(x[1]==="LAN"||x[1]==="LINK")throw"This range is plugged into the router. Its route stays.";R.routes=R.routes.filter(y=>y!==x);return"Done. The route is gone."}
+  throw RF}
+ if(w[1]==="add"&&w.length===10&&w[4]==="from"&&w[6]==="to"&&w[8]==="port"){const n=+w[2];if(!/^\d+$/.test(w[2])||n<1||n>999)throw"A rule needs a whole number from 1 to 999.";if(!["allow","refuse"].includes(w[3]))throw UF;if(w[9]!=="any"&&!(/^\d+$/.test(w[9])&&+w[9]>0&&+w[9]<65536))throw"A port is a number such as 443, or any.";
+  if(R.rules.some(x=>x[0]===n))throw`There is already a rule ${n} on this router. Take another number, or remove it first.`;R.rules.push([n,w[3],range(w[5]),range(w[7]),w[9]]);return`Done. Rule ${n} is in the list.`}
+ if(w[1]==="remove"&&w.length===3){const n=+w[2];if(!R.rules.some(x=>x[0]===n))throw`There is no rule ${w[2]} on this router.`;R.rules=R.rules.filter(x=>x[0]!==n);return`Done. Rule ${n} is gone.`}
+ throw UF}
+const rebuild=l=>{const N=base();l.forEach(([r,c])=>change(N,r,c));return N};
+// ---- questions
+const here=()=>{const v=$("at").value;return RN[v]?{r:v}:{h:v}};
+const pad=(s,n)=>String(s).padEnd(n);
+const own=(r,d)=>{const t=route(net[r],d);if(!t)return net[r].self[0];return t[1]==="LAN"?net[r].self.find(a=>same(a,d)):net[r].self.find(a=>a.startsWith("10.99"))};
+function ask(d,p){const w=here(),s=w.r?own(w.r,d):H[w.h][1];if(s===d||w.r&&net[w.r].self.includes(d))return{self:1};last={s,d,p,own:w.r};return conn(net,s,d,p,w.r)}
+function trace(d){const w=here(),s=w.r?own(w.r,d):H[w.h][1],L=[];if(s===d||w.r&&net[w.r].self.includes(d))return"That is the place where you are.";
+ if(!w.r&&same(s,d))return conn(net,s,d,"ping").ok?` 1  ${d}  ${name(d)}`:" 1  *";
+ const o=walk(net,s,d,"ping",w.r||door(s),true,w.r);let hops=o.hops.slice(w.r?1:0),end=false;
+ for(const h of hops){const face=h.from==="cable"?net[h.r].self.find(a=>a.startsWith("10.99")):net[h.r].self.find(a=>same(a,s))||net[h.r].self[0];
+  if(net[h.r].self.includes(d)){L.push(conn(net,s,d,"ping",w.r).ok?d+"  "+RN[h.r]:"*");end=true;break}
+  L.push(walk(net,face,s,"ping",h.r,false,h.r).ok?`${face}  ${RN[h.r]}`:"*");if(L.length>=8)break}
+ if(!end&&L.length<8){if(o.net)L.push(walk(net,CO,s,"ping","OLD",false).ok?`${CO}  router of the internet company`:"*");
+  if(conn(net,s,d,"ping",w.r).ok){L.push(`${d}  ${name(d)}`);end=true}else L.push("*","*")}
+ return L.map((x,i)=>` ${i+1}  ${x}`).join("\n")+(end?"":"\nStopped. The last steps gave no answer.")}
+const name=a=>{const h=at(a),o=owner(net,a);return h?h[0]:o?RN[o]:""};
+function capture(r){if(!last)return"Nothing to listen to yet. Send a ping or a test from any place, then come back to this router and type capture.";
+ const{s,d,p,own:o}=last,c=conn(net,s,d,p,o),L=[],add=(w,a,b,k)=>w.hops.filter(h=>h.r===r).slice(0,3).forEach(h=>{if(h.from!=="itself")L.push(["in",h.from,a,b,k]);if(h.to!=="itself")L.push([h.to==="refused"?"stop":"out",h.to==="refused"?"refused by a rule":h.to,a,b,k])});
+ add(c.out,s,d,"request");add(c.back,d,s,"answer");const t=`Listening while the last ${p==="ping"?"ping":"test"} is sent once more: ${name(s)} to ${name(d)||d}.\n`;
+ return t+(L.length?L.map((x,i)=>` ${i+1}  ${pad(x[0],5)}${pad(x[1],19)}${pad(x[2]+" > "+x[3],27)}${x[4]}`).join("\n"):"No message of it passed this router.")}
+const HELP="Commands for every place:\n ping 10.20.1.40\n traceroute 10.20.1.40\n test 10.20.1.40 631\nFor routers only:\n show routes\n show rules\n capture\n route add, route remove, rule add, rule remove\nCommands.pdf shows each one with an example.";
+function run(raw){const c=raw.toLowerCase().replace(/\s+/g," ").trim(),w=c.split(" "),{r}=here();
+ if(!c)return"";if(c==="help")return HELP;
+ if(["ping","traceroute","tracert"].includes(w[0])){if(w.length!==2||!oct(w[1]))return`The form is: ${w[0]} 10.20.1.40`;
+  if(w[0]!=="ping")return trace(w[1]);const a=ask(w[1],"ping");return a.self?"That is the place where you are.":a.ok?`4 sent, 4 answered. ${w[1]} (${name(w[1])}) is there.`:`4 sent, 0 answered. No answer from ${w[1]}.`}
+ if(w[0]==="test"){if(w.length!==3||!oct(w[1])||!/^\d+$/.test(w[2]))return"The form is: test 10.20.1.40 631";const a=ask(w[1],w[2]);if(a.self)return"That is the place where you are.";
+  return!a.ok?`${w[1]} port ${w[2]}: no answer.`:at(w[1])&&at(w[1])[2].includes(+w[2])?`${w[1]} port ${w[2]}: connected.`:`${w[1]} answers, but nothing is waiting on port ${w[2]}.`}
+ const forR=/^(show|capture|route|rule)$/.test(w[0]);if(forR&&!r)return'Only a router knows this command. Choose a router under "You are at".';
+ if(/^show routes?$/.test(c)){const R=net[r];return pad("Messages for",18)+"go to\n"+[...R.routes].sort((a,b)=>len(b[0])-len(a[0])||ip(a[0].split("/")[0])-ip(b[0].split("/")[0])).map(x=>pad(x[0],18)+(x[1]==="LAN"?LAN[x[0]]:x[1]==="LINK"?"cable":x[1]==="INTERNET"?"internet line, via "+CO:"cable, via "+(x[1]==="OLD"?"10.99.0.1":"10.99.0.2"))).join("\n")}
+ if(/^show rules?$/.test(c)){const f=x=>x===ANY?"any":x.replace("/32","");return pad("Number",8)+pad("",8)+pad("from",16)+pad("to",16)+"port\n"+[...net[r].rules].sort((a,b)=>a[0]-b[0]).map(x=>pad(x[0],8)+pad(x[1],8)+pad(f(x[2]),16)+pad(f(x[3]),16)+x[4]).join("\n")+"\nWhat fits no rule is refused."}
+ if(w[0]==="show")return"The form is: show routes   or: show rules";
+ if(c==="capture")return capture(r);if(w[0]==="capture")return"Type only: capture. It listens to the last ping or test.";
+ if(w[0]==="route"||w[0]==="rule"){try{const t=change(net,r,c);done.push([r,c]);note(`${RN[r]}: ${c}`);return t}catch(e){return typeof e==="string"?e:"This did not work: "+e.message}}
+ return`"${w[0]}" is not a command here. Type help for the list.`}
+// ---- the screen
+const show=(p,t)=>{const s=$("screen"),b=document.createElement("b");b.textContent=p;s.append(b,"\n"+t+"\n\n");s.scrollTop=s.scrollHeight};
+const note=l=>{log.push(l);$("log").value=log.join("\n")};
+const stale=()=>{$("score").innerHTML="";$("res").textContent=""};
+function options(till){const v=$("at").value,L=[["workshop"],["sewing"],["nguest"],["NEW"],["OLD"],["box"],["oguest"]];if(till)L.push(["till"]);$("at").innerHTML=L.map(([k])=>`<option value="${k}">${RN[k]?RN[k][0].toUpperCase()+RN[k].slice(1):H[k][0]+" ("+H[k][1]+")"}</option>`).join("");if(v)$("at").value=v}
+options();show("Welcome.","You are at the workshop computer. Type a command below.");
+$("f").onsubmit=e=>{e.preventDefault();const v=$("cmd").value;if(!v.trim())return;const o=$("at").selectedOptions[0].textContent.replace(/ \(.*/,""),n=done.length;show(o+"> "+v,run(v));if(done.length!==n)stale();past.push(v);pi=past.length;$("cmd").value=""};
+$("cmd").onkeydown=e=>{if(e.key==="ArrowUp"&&pi>0){$("cmd").value=past[--pi];e.preventDefault()}if(e.key==="ArrowDown"&&pi<past.length){$("cmd").value=past[++pi]||"";e.preventDefault()}};
+const say=t=>$("say").textContent=t;
+$("undo").onclick=()=>{if(!done.length)return say("There is no change to undo.");const[r,c]=done.pop();net=rebuild(done);note(`undone: ${RN[r]}: ${c}`);stale();say("The last change is undone.")};
+$("again").onclick=()=>{if(!confirm("Take back all your changes?"))return;done=[];net=base();note("started again");stale();say("The network is as it was in the beginning.")};
+const copy=(t,f)=>{const a=document.createElement("textarea");a.value=t;document.body.append(a);a.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}a.remove();f(ok?"Copied. Paste it into your logbook.":"Copying did not work here. Mark the text and copy it by hand.")};
+$("copy").onclick=()=>copy($("log").value,say);
+$("back").onclick=()=>{const d=[],k=[],L=$("log").value.split("\n");let i=0;try{for(const x of L){i++;const t=x.replace(/[\s\u00a0]+/g," ").replace(/^[\s\u2022*-]+/,"").trim(),m=t.toLowerCase().match(/^(old|new) router: (.+)$/);if(!t)continue;
+ if(m){d.push([m[1].toUpperCase(),m[2]]);rebuild(d);k.push(t)}else if(/^undone: /i.test(t)){d.pop();k.push(t)}else if(/^started again/i.test(t)){d.length=0;k.push(t)}else if(/^score: /i.test(t))k.push(t);else throw"this is not a line of the log."}
+ done=d;net=rebuild(d);log=k;$("log").value=k.join("\n");stale();say(`${d.length} ${d.length===1?"change is":"changes are"} back in the network.`)}catch(e){say(`Nothing was brought back. Line ${i}: ${typeof e==="string"?e:e.message}`)}};
+$("run").onclick=()=>{const[a,b]=tally(net),row=(c,must,i)=>{const o=(must?opens:reached)(net,...c),g=o===must;return`<tr><td>${i}<td>${H[c[0]][0]}<td>${H[c[1]][0]}<td>${c[2]}<td>${o?"works":"does not work"}<td class="${g?"ok":"no"}">${g?"✓ as it should be":"✗ not as it should be"}`};
+ $("score").innerHTML=`<p class="big" id="total">${a+b} of 18 are as they should be</p><p>${a} of the 12 that must work. ${b} of the 6 that must not work.</p><table><tr><th>No.<th>From<th>To<th>Port<th>Now it<th>Result</tr><tr class="g"><th colspan="6">These must work</tr>${YES.map((c,i)=>row(c,true,i+1)).join("")}<tr class="g"><th colspan="6">These must not work</tr>${NO.map((c,i)=>row(c,false,i+13)).join("")}</table>`;
+ const l=`score: ${a+b} of 18 (${a} of 12 must work, ${b} of 6 must not)`;if(log[log.length-1]!==l)note(l)};
+document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-t]").forEach(x=>{x.setAttribute("aria-selected",x===b);$(x.dataset.t).hidden=x!==b});if(b.dataset.t==="three")options(true)});
+// ---- part 3
+const opt=(l,f)=>`<option value="">choose</option>`+l.map(k=>`<option value="${k}">${f(k)}</option>`).join("");
+$("tt").innerHTML="<tr><th>Test<th>From<th>To<th>Port<th>This connection</tr>"+[1,2,3,4].map(i=>`<tr><td>${i}<td><select aria-label="Test ${i}, from">${opt(["till","nguest","oguest","workshop","sewing","box"],k=>H[k][0])}</select><td><select aria-label="Test ${i}, to">${opt(["box","drawings","oprinter","workshop","wprinter","web"],k=>H[k][0])}</select><td><select aria-label="Test ${i}, port">${opt([443,445,631],k=>k)}</select><td><select aria-label="Test ${i}, should">${opt(["must work","must not work"],k=>k)}</select>`).join("");
+$("tt").onchange=()=>{$("res").textContent=""};
+const lines=s=>atob(s).split("|"),F=lines("cm91dGUgYWRkIDEwLjIwLjAuMC8xNiB2aWEgMTAuOTkuMC4yfHJ1bGUgYWRkIDUgcmVmdXNlIGZyb20gMTAuMjAuOS4wLzI0IHRvIDEwLjEwLjEuMC8yNCBwb3J0IGFueXxydWxlIGFkZCA2IHJlZnVzZSBmcm9tIDEwLjEwLjkuMC8yNCB0byAxMC4yMC4wLjAvMTYgcG9ydCBhbnk=").map(c=>["OLD",c]);
+const Z=lines("MyBhbGxvdyBmcm9tIDEwLjIwLjkuMzAgdG8gMTAuMTAuMS4yMCBwb3J0IDQ0M3wzIGFsbG93IGZyb20gMTAuMjAuOS4wLzI0IHRvIDEwLjEwLjEuMjAgcG9ydCA0NDN8MyBhbGxvdyBmcm9tIDEwLjIwLjkuMzAgdG8gMTAuMTAuMC4wLzE2IHBvcnQgNDQzfDggYWxsb3cgZnJvbSAxMC4yMC45LjMwIHRvIDEwLjEwLjEuMjAgcG9ydCA0NDM=").map(x=>rebuild([...F,["OLD","rule add "+x]]));
+let out3="";
+$("run3").onclick=()=>{const T=[...$("tt").rows].slice(1).map(r=>[...r.querySelectorAll("select")].map(s=>s.value)),full=T.map((t,i)=>[i+1,...t]).filter(t=>t.slice(1).every(Boolean)),half=T.some(t=>t.some(Boolean)&&!t.every(Boolean));
+ if(!full.length||half){$("res").innerHTML='<p class="no">Choose all four fields of each test that you use.</p>';out3="";return}
+ const pass=(N,t)=>t[4]==="must work"?opens(N,t[1],t[2],t[3]):!reached(N,t[1],t[2],t[3]),seen={},L=[];
+ for(const t of full){const k=t.slice(1,4).join();let x=`Test ${t[0]}: ${H[t[1]][0]} to ${H[t[2]][0]}, port ${t[3]}, ${t[4]}. On my network: ${pass(net,t)?"passes":"fails"}.`;if(!pass(net,t)&&reached(net,t[1],t[2],t[3]))x+=opens(net,t[1],t[2],t[3])?"":` The message reaches the device, but nothing is waiting on port ${t[3]}.`;if(!pass(Z[0],t))x+=" It also fails on a network that does what Leo asked, so look at this test again.";else if(seen[k])x+=` It is the same as test ${seen[k]}.`;seen[k]=seen[k]||t[0];L.push(x)}
+ let n=0;const M=["A","B","C"].map((c,i)=>{const by=full.filter(t=>pass(Z[0],t)&&!pass(Z[i+1],t)).map(t=>t[0]);n+=!!by.length;return`Network ${c}: ${by.length?"noticed by test "+by.join(" and test "):"not noticed"}.`});
+ L.push("",...M,`My tests notice ${n} of the 3 careless networks.`);out3=L.join("\n");$("res").innerHTML="";for(const x of L)if(x){const p=document.createElement("p");p.textContent=x;if(/fails|not noticed/.test(x))p.className="no";$("res").append(p)}
+ if(full.length<4){const p=document.createElement("p");p.textContent=`You have ${full.length} of 4 tests.`;$("res").append(p)}};
+$("copy3").onclick=()=>{if(!out3)return $("res").textContent="Run your tests first.";copy(out3,t=>{const p=document.createElement("p");p.className="small";p.textContent=t;$("res").append(p)})};
+// ---- the map
+(()=>{const t=(x,y,s,o="")=>`<text x="${x}" y="${y}" ${o}>${s}</text>`,bx=(x,y,w,a,b,f="#fff")=>`<rect x="${x}" y="${y}" width="${w}" height="46" rx="7" fill="${f}" stroke="#8b98a1"/>`+t(x+w/2,y+19,a,'text-anchor="middle" font-weight="600"')+t(x+w/2,y+37,b,'text-anchor="middle" fill="#4d5a64"'),ln=(a,b,c,d,o="")=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#5d6a74" stroke-width="2" ${o}/>`;
+let s='<svg viewBox="0 0 1120 346" role="img" aria-label="Map: the old house and the new house, each with a router. A cable joins the two routers. The internet line comes into the old house." font-family="system-ui,sans-serif" font-size="13.5">';
+s+='<rect x="8" y="58" width="470" height="280" rx="10" fill="#f3ece2" stroke="#d5c8b4"/><rect x="642" y="58" width="470" height="280" rx="10" fill="#e6eef0" stroke="#bfcfd3"/><rect x="500" y="58" width="120" height="280" fill="#ecebe8"/>'+t(560,326,"the street",'text-anchor="middle" fill="#6b7780"')+t(24,84,"The old house: 10.10.0.0/16",'font-size="16" font-weight="700"')+t(1096,84,"The new house: 10.20.0.0/16",'font-size="16" font-weight="700" text-anchor="end"');
+s+=ln(385,190,735,190,'stroke-width="4"')+t(560,180,"cable",'text-anchor="middle" font-weight="600"')+t(496,212,"10.99.0.1",'text-anchor="start" fill="#4d5a64" font-size="12.5"')+t(624,212,"10.99.0.2",'text-anchor="end" fill="#4d5a64" font-size="12.5"');
+s+=ln(385,167,385,40)+bx(300,4,170,"The internet","a website: 203.0.113.80");
+const c=[["Box office computer","10.10.1.20"],["Computer with drawings","10.10.1.30"],["Office printer","10.10.1.40"],["Guest's phone (Wi-Fi)","10.10.9.50"]],n=[["Workshop computer","10.20.1.50"],["Workshop printer","10.20.1.40"],["Sewing room computer","10.20.2.50"],["Guest's phone (Wi-Fi)","10.20.9.50"]];
+c.forEach((x,i)=>{const y=98+i*58;s+=ln(210,y+23,315,190)+bx(24,y,186,...x,i===3?"#fdf6dc":"#fff")});n.forEach((x,i)=>{const y=98+i*58;s+=ln(910,y+23,805,190)+bx(910,y,186,...x,i===3?"#fdf6dc":"#fff")});
+s+=bx(310,167,145,"Old router","10.10.1.1","#d9e8df")+bx(665,167,145,"New router","10.20.1.1","#d9e8df")+"</svg>";$("map").innerHTML=s})();
+</script></body></html>
